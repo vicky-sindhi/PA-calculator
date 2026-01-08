@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PA Premium Calculator Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; padding: 20px; }
+        .calc-card { max-width: 550px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { color: #003366; text-align: center; margin-bottom: 20px; border-bottom: 2px solid #003366; padding-bottom: 10px; }
+        .section-label { font-size: 0.9em; color: #666; text-transform: uppercase; margin: 15px 0 5px; font-weight: bold; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; }
+        select, input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .check-item { display: flex; align-items: center; background: #f9f9f9; padding: 10px; border-radius: 5px; margin-bottom: 8px; border: 1px solid #eee; }
+        .check-item input { margin-right: 12px; transform: scale(1.2); }
+        .check-item label { margin: 0; font-weight: normal; cursor: pointer; flex: 1; }
+        button { width: 100%; padding: 12px; background: #003366; color: #fff; border: none; border-radius: 5px; font-size: 1.1em; cursor: pointer; transition: background 0.3s; margin-top: 10px; }
+        button:hover { background: #002244; }
+        #final-output { margin-top: 20px; padding: 15px; border-radius: 8px; background: #e7f3ff; display: none; border-left: 5px solid #003366; }
+        .price-text { font-size: 1.5em; color: #d32f2f; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="calc-card">
+    <h2>Premium Calculator</h2>
+    
+    <div class="input-group">
+        <label for="csi">Capital Sum Insured (₹)</label>
+        <input type="number" id="csi" value="500000" step="1000">
+    </div>
+
+    <div class="input-group">
+        <label for="risk">Risk Category</label>
+        <select id="risk">
+            <option value="normal">Normal Risk (Admin, Doctors, etc.)</option>
+            <option value="medium">Medium Risk (Builders, Drivers, etc.)</option>
+            <option value="heavy">Heavy Risk (Mines, Explosives, etc.)</option>
+        </select>
+    </div>
+
+    <div class="input-group">
+        <label for="table">Coverage Table</label>
+        <select id="table">
+            <option value="I">Table I (Death Only)</option>
+            <option value="IA">Table IA (Death + PTD)</option>
+            <option value="II">Table II (Death + PTD + PPD)</option>
+            <option value="III">Table III (All Benefits + TTD)</option>
+        </select>
+    </div>
+
+    <div class="input-group">
+        <label for="age">Age Group</label>
+        <select id="age">
+            <option value="1.0">Up to 70 Years</option>
+            <option value="1.1">70 to 75 Years (+10% Loading)</option>
+            <option value="1.15">Above 75 Years (+15% Loading)</option>
+        </select>
+    </div>
+
+    <div class="section-label">Optional Covers (Add-ons)</div>
+    
+    <div class="check-item">
+        <input type="checkbox" id="optHosp">
+        <label for="optHosp">Hospitalisation Expenses (+20% Base Rate Loading)</label>
+    </div>
+
+    <div class="check-item">
+        <input type="checkbox" id="optAmb">
+        <label for="optAmb">Ambulance Charges (Limit ₹5,000)</label>
+    </div>
+
+    <div class="input-group" style="margin-top:10px;">
+        <label for="optEdu">Education Fund (Over & Above In-built)</label>
+        <select id="optEdu">
+            <option value="0">None</option>
+            <option value="50000">One Dependent Child (Up to ₹50,000)</option>
+            <option value="100000">More than One Child (Up to ₹1,00,000)</option>
+        </select>
+    </div>
+
+    <div class="section-label">Eligible Discounts</div>
+    <div class="check-item">
+        <input type="checkbox" id="discDirect">
+        <label for="discDirect">Direct/Online Purchase (10%)</label>
+    </div>
+    <div class="check-item">
+        <input type="checkbox" id="discFamily">
+        <label for="discFamily">Family Discount (5%)</label>
+    </div>
+
+    <button onclick="calculate()">Calculate Net Premium</button>
+
+    <div id="final-output">
+        <strong>Total Annual Premium (Excluding GST):</strong>
+        <span class="price-text" id="premium-val">₹ 0.00</span>
+        <small id="breakdown" style="color:#666;"></small>
+    </div>
+</div>
+
+<script>
+    function calculate() {
+        const csi = parseFloat(document.getElementById('csi').value) || 0;
+        const risk = document.getElementById('risk').value;
+        const table = document.getElementById('table').value;
+        const ageLoading = parseFloat(document.getElementById('age').value);
+        const eduAmount = parseFloat(document.getElementById('optEdu').value);
+        
+        // Rate Chart 
+        const rates = {
+            normal: { I: 0.40, IA: 0.45, II: 0.90, III: 1.50, edu: 0.40, amb: 1.50 },
+            medium: { I: 0.60, IA: 0.65, II: 1.25, III: 2.00, edu: 0.60, amb: 2.00 },
+            heavy:  { I: 0.90, IA: 1.50, II: 1.90, III: 3.00, edu: 0.90, amb: 3.00 }
+        };
+
+        const currentRates = rates[risk];
+
+        // 1. Base Premium Calculation
+        let baseRate = currentRates[table];
+        if (document.getElementById('optHosp').checked) {
+            baseRate *= 1.20; // 20% loading for hospitalisation [cite: 957]
+        }
+        const basePremium = (csi / 1000) * baseRate;
+
+        // 2. Optional Covers Premium 
+        let optionalPremium = 0;
+        
+        // Ambulance: Rate applied to Rs 5,000 limit 
+        if (document.getElementById('optAmb').checked) {
+            optionalPremium += (5000 / 1000) * currentRates.amb;
+        }
+
+        // Education Fund: Rate applied to opted amount 
+        if (eduAmount > 0) {
+            optionalPremium += (eduAmount / 1000) * currentRates.edu;
+        }
+
+        // 3. Subtotal & Age Loading
+        let total = (basePremium + optionalPremium) * ageLoading; // [cite: 958]
+
+        // 4. Apply Multiplicative Discounts
+        if (document.getElementById('discDirect').checked) total *= 0.90; // [cite: 639]
+        if (document.getElementById('discFamily').checked) total *= 0.95; // [cite: 641]
+
+        // Display results
+        const output = document.getElementById('final-output');
+        output.style.display = 'block';
+        document.getElementById('premium-val').innerText = '₹ ' + total.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        document.getElementById('breakdown').innerText = `Base: ₹${basePremium.toFixed(2)} | Add-ons: ₹${optionalPremium.toFixed(2)}`;
+    }
+</script>
+
+</body>
+</html>
